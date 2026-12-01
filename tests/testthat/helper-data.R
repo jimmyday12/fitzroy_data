@@ -13,8 +13,17 @@ library(testthat)
 # The two most recent seasons are re-scraped every week, so their values
 # legitimately change between runs. Exact-value characterization must therefore
 # run ONLY on the frozen historical slice — everything before this cutoff should
-# never change. (Matches `rescrape_start_season` logic in the weekly scripts.)
-STABLE_BEFORE <- as.numeric(format(Sys.Date(), "%Y")) - 1L
+# never change.
+#
+# This is pinned to the value in force when the fixtures in _fixtures/ were
+# captured (June 2026), NOT derived from Sys.Date(). Derived, it moved to 2026
+# on 1 January 2027, the slice silently gained the 2025 season, and every
+# invariant/hash test failed against fixtures that stop at 2024.
+#
+# To roll the frozen window forward (e.g. once 2025 is out of the weekly
+# rescrape window): bump this, delete the invariants_* and season_hashes_*
+# fixtures, run the suite once to re-capture, eyeball them, then commit.
+STABLE_BEFORE <- 2025L
 
 data_path <- function(...) here::here("data-raw", ...)
 

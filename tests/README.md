@@ -34,7 +34,8 @@ breakage. Capture first.
 
 The two most recent seasons are re-scraped weekly, so their values legitimately
 change. Exact-value checks run only on `Season < STABLE_BEFORE`
-(see `helper-data.R`). The schema test covers all rows; the value/hash tests
+(see `helper-data.R`). That cutoff is pinned to the fixtures, not to the
+calendar - see the comment there for how to roll it forward. The schema test covers all rows; the value/hash tests
 cover frozen history.
 
 ## The one-shot migration check (not a committed test)
