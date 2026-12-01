@@ -19,5 +19,8 @@ test_that("irreplaceable provenance files are present and unchanged", {
   hashes <- vapply(files, function(f) {
     if (file.exists(f)) unname(tools::md5sum(f)) else NA_character_
   }, character(1L))
+  # Key by file name, not full path, so the fixture is portable between
+  # machines (it was captured keyed by an absolute path on one laptop).
+  names(hashes) <- basename(files)
   expect_golden(hashes, "provenance_checksums")
 })
