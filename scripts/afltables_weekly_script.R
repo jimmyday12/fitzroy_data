@@ -14,6 +14,7 @@ library(arrow)
 # comments in this helper. Pace the page requests and retry them instead.
 source(here::here("scripts", "helpers", "network.R"))
 patch_fitzroy_reader()
+source(here::here("scripts", "helpers", "player_mapping.R"))
 
 # Variables
 end_year <- as.numeric(format(Sys.Date(), "%Y"))
@@ -83,9 +84,12 @@ data_clean <- data_clean %>%
   janitor::clean_names()
 
 
-if (nrow(player_mapping_afltables) == nrow(data_clean)) {
-  cli::cli_alert_info("No new players")
-} else {
+# This used to be skipped whenever the mapping had as many rows as the debut
+# list. That missed players whose lookup had failed (ID = NA) and players whose
+# afltables page had been renamed, so their ID stayed NA in every later scrape
+# (fitzRoy issue #286). Always work out who needs a lookup instead - it's cheap,
+# and only those players' pages are fetched.
+{
   # Load necessary libraries
   library(rvest)
   library(dplyr)
@@ -165,16 +169,17 @@ if (nrow(player_mapping_afltables) == nrow(data_clean)) {
         rank == 2530 ~ "https://afltables.com/afl/stats/players/J/Jack_Paterson.html", #6712
         rank == 3790 ~ "https://afltables.com/afl/stats/players/J/Jack_Patterson.html", #2060
         rank == 7239 ~ "https://afltables.com/afl/stats/players/R/Robert_Miller1.html", #3362
-        rank == 12284 ~ "https://afltables.com/afl/stats/players/C/Charlie_Cameron.html", #12277
-        rank == 12584 ~ "https://afltables.com/afl/stats/players/J/Jack_Graham.html", #12576
-        rank == 12712 ~ "https://afltables.com/afl/stats/players/J/Jack_Ross.html", #12712
-        rank == 12962 ~ "https://afltables.com/afl/stats/players/J/Jack_Williams.html", #12962
+        # Charlie Cameron (12277), Jack Graham (12576), Jack Ross (12712) and
+        # Jack Williams (12962) used to be pinned here to their unsuffixed
+        # pages. afltables renamed those during 2025 to the numbered form the
+        # rule above already produces (Charlie_Cameron3.html etc.), so the
+        # pins pointed at URLs match pages no longer link to and every one of
+        # their 2025-26 games came back with ID = NA (fitzRoy issue #286).
         TRUE ~ url # retain the original url if the rank is not in the specified set
       )
     )
   
-  loop_df <- player_urls_tibble %>% 
-    dplyr::anti_join(player_mapping_afltables, by = c("url")) 
+  loop_df <- players_needing_ids(player_urls_tibble, player_mapping_afltables)
   
   # Choose which URLs to loop through
   loop_urls <- which(is.na(loop_df$ID))
@@ -188,6 +193,19 @@ if (nrow(player_mapping_afltables) == nrow(data_clean)) {
     cat("Processed:", i, "of", length(loop_urls), "\n")
   }
   
+  if (nrow(loop_df) == 0) {
+    cli::cli_alert_info("No new players")
+  }
+
+  still_missing <- loop_df %>% dplyr::filter(is.na(.data$ID))
+  if (nrow(still_missing) > 0) {
+    # Left as NA and retried next week - but say so, rather than leaving it to
+    # surface as an NA ID in fitzRoy.
+    cli::cli_alert_warning(
+      "Could not find an afltables ID for {nrow(still_missing)} player{?s}: {.url {still_missing$url}}"
+    )
+  }
+
   player_mapping_afltables <- rows_upsert(player_mapping_afltables, loop_df, by = "rank")
   
   player_mapping_afltables <- player_mapping_afltables %>%
