@@ -38,8 +38,13 @@ player_mapping_afltables <-  readr::read_csv(here::here("data-raw", "afl_tables_
 # Define the URL
 url <- "https://afltables.com/afl/stats/biglists/bg10.txt"
 
-# Read the content from the URL
-content <- read_lines(url)
+# Read the content from the URL. Retried like the page reads further down: a
+# bare read here had no retry, and a single 10 second connection timeout on
+# this file ended the 23 Dec 2026 test run before any scraping started.
+content <- with_retry(
+  function() read_lines(url),
+  what = "Reading the afltables player list"
+)
 
 # Create a function to split the rows correctly
 split_row <- function(row) {
