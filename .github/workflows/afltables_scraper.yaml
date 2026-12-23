@@ -13,14 +13,27 @@ permissions:
 
 jobs:
   scrape-and-commit:
-    runs-on: macOS-latest
+    # Was macOS-latest. On 23 Dec 2026 no hosted macOS runner picked the job
+    # up ("not acquired by Runner of type hosted even after multiple
+    # attempts", with GitHub noting macOS arm64 capacity limits), so it was
+    # cancelled after 15 minutes without running a step. Ubuntu runners are
+    # far easier to get, and nothing in this job needs macOS.
+    runs-on: ubuntu-latest
+    # The scrape itself has taken 10 to 20 minutes; this stops a hung fetch
+    # from holding the runner for the 6 hour default.
+    timeout-minutes: 60
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: r-lib/actions/setup-r@v2
+        with:
+          # Binary packages from Posit Package Manager, so the tidyverse and
+          # arrow don't compile from source on Linux.
+          use-public-rspm: true
       - name: Install Dependencies
-        run: Rscript -e 'install.packages(c("pak", "tidyverse", "here", "arrow", "cli"))'
+        # pak also installs the Ubuntu system libraries these packages need.
+        run: Rscript -e 'install.packages("pak"); pak::pak(c("tidyverse", "here", "arrow", "cli"))'
       - name: Install fitzRoy
         run: Rscript -e 'pak::pak("jimmyday12/fitzRoy")'
       - name: Get data
